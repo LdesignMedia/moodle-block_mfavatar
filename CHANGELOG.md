@@ -2,6 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
+## 5.1.1 (2026120400)
+- Rebuilt bundled Composer dependencies with patched PSR-7 and Carbon versions.
+
 ## 5.1.0 (2026032100)
 - Updated supported Moodle version range to 4.0 - 5.1
 - Updated README to uniform LdesignMedia format

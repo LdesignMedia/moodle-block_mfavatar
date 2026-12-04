@@ -24,7 +24,7 @@ interface ExtractorInterface
     /**
      * Extracts translation messages from files, a file or a directory to the catalogue.
      *
-     * @param string|array $resource Files, a file or a directory
+     * @param string|iterable<string> $resource Files, a file or a directory
      */
     public function extract($resource, MessageCatalogue $catalogue);
 
@@ -33,5 +33,5 @@ interface ExtractorInterface
      *
      * @param string $prefix The prefix
      */
-    public function setPrefix(string $prefix);
+    public function setPrefix($prefix);
 }
