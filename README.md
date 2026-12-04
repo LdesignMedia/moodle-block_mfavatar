@@ -56,3 +56,9 @@ Contributions are welcome and will be fully credited. We accept contributions vi
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for a full list of changes.
+
+## Publishing to Moodle Marketplace
+
+Publish a GitHub Release with a tag such as `v5.2.0` that matches `$plugin->release` in `version.php`. The tagged commit must be on `master` and have passing CI from a push to `master`. GitHub Actions uses the release notes and submits the tagged package to Moodle Marketplace.
+
+Set the repository Actions secret `MOODLE_MARKETPLACE_TOKEN` to an API token from a maintainer’s Moodle Marketplace account. If submission fails before creating a Marketplace version, run **Release to Moodle Marketplace** manually with the same tag. Check the listing for the build number before retrying an ambiguous submission. [Marketplace account settings](https://marketplace.moodle.com/account/security)
