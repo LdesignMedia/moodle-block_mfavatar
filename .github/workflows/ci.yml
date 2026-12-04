@@ -1,14 +1,82 @@
 name: ci
 
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
-    uses: catalyst/catalyst-moodle-workflows/.github/workflows/ci.yml@main
-    secrets:
-      moodle_org_token: ${{ secrets.MOODLE_ORG_TOKEN }}
-    with:
-      disable_grunt: false
-      disable_phpunit: true
-      disable_release: false
-      release_branches: master
+  plugin:
+    name: Moodle ${{ matrix.moodle }} / PHP 8.3 / PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        moodle: ['4.5', '5.3']
+        include:
+          - moodle: '4.5'
+            branch: MOODLE_405_STABLE
+          - moodle: '5.3'
+            branch: MOODLE_503_STABLE
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s --health-timeout=5s --health-retries=3
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: plugin
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          extensions: pgsql, intl, mbstring, soap, sodium, zip, gd
+          ini-values: max_input_vars=5000
+          coverage: none
+
+      - name: Initialise Moodle Plugin CI
+        run: |
+          composer create-project --no-interaction --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          printf '%s\n' "$PWD/ci/bin" "$PWD/ci/vendor/bin" >> "$GITHUB_PATH"
+          sudo locale-gen en_AU.UTF-8
+          echo "NVM_DIR=$HOME/.nvm" >> "$GITHUB_ENV"
+
+      - name: Install Moodle and the plugin
+        env:
+          DB: pgsql
+          MOODLE_BRANCH: ${{ matrix.branch }}
+        run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
+
+      - name: Check PHP syntax and Moodle coding standards
+        run: |
+          moodle-plugin-ci phplint
+          moodle-plugin-ci codechecker
+
+      - name: Validate the plugin and templates
+        run: |
+          moodle-plugin-ci validate
+          moodle-plugin-ci savepoints
+          moodle-plugin-ci mustache
+
+      - name: Check JavaScript and CSS
+        run: moodle-plugin-ci grunt
+
+      - name: Run plugin tests
+        run: moodle-plugin-ci phpunit --fail-on-warning

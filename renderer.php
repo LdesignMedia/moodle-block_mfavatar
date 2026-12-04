@@ -23,6 +23,7 @@
  * @copyright 2015 MFreak.nl
  * @author    Luuk Verhoeven
  **/
+
 defined('MOODLE_INTERNAL') || die;
 
 /**
@@ -51,6 +52,10 @@ class block_mfavatar_renderer extends plugin_renderer_base {
         $options = [
             'sessionid' => sesskey(),
             'uploadPath' => $CFG->wwwroot . '/blocks/mfavatar/ajax.php',
+            'strings' => get_strings(
+                ['cameraunavailable', 'camerawaiting', 'invalidphoto', 'photoloading', 'photosaved', 'photosaving', 'failed'],
+                'block_mfavatar',
+            ),
         ];
 
         $this->page->requires->js_call_amd('block_mfavatar/mfavatar', 'init', [$options]);
@@ -63,20 +68,11 @@ class block_mfavatar_renderer extends plugin_renderer_base {
      * @throws coding_exception
      */
     public function snapshot_tool(): string {
-        // TODO Convert to mustache.
-        global $USER, $CFG; // Used for the profile link.
+        global $USER;
 
-        return '<div id="snapshotholder_webrtc" style="display: none;">
-                    <video id="video_webrtc" autoplay></video>
-                    <div id="previewholder">
-                        <canvas id="canvas_webrtc"></canvas>
-                    </div>
-                 </div>
-                 <div class="pt-3 clearboth">
-                    <button id="snapshot_btn" class="btn btn-primary">' .
-                        get_string('flash:text_make_snapshot', 'block_mfavatar') . '</button>
-                    <a href="' . $CFG->wwwroot . '/user/profile.php?id=' . s($USER->id) . '" class="btn btn-info">' .
-                        get_string('returntoprofile', 'block_mfavatar') . '</a>
-                 </div>';
+        return $this->render_from_template('block_mfavatar/snapshot', [
+            'currentpicture' => $this->output->user_picture($USER, ['link' => false, 'size' => 100]),
+            'profileurl' => (new moodle_url('/user/profile.php', ['id' => $USER->id]))->out(false),
+        ]);
     }
 }
