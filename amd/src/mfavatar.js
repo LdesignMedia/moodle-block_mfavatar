@@ -14,134 +14,231 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * AMD module for webcam snapshot and profile picture upload.
+/**
+ * Capture, crop and save an avatar.
  *
- * Replaces the legacy YUI module.js. Uses navigator.mediaDevices.getUserMedia
- * (modern WebRTC) and the Fetch API to upload a base64 PNG snapshot to ajax.php.
- *
- * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- *
- * @package
- * @copyright 21/03/2026 Mfreak.nl | LdesignMedia.nl - Luuk Verhoeven
- * @author    Luuk Verhoeven
+ * @module     block_mfavatar/mfavatar
+ * @copyright  2026 Ldesign Media
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-define(['core/notification'], function(Notification) {
-    'use strict';
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-    return {
-        /**
-         * Initialise the webcam snapshot tool.
-         *
-         * @param {Object} options
-         * @param {string} options.sessionid  Current user sesskey.
-         * @param {string} options.uploadPath Full URL to ajax.php.
-         */
-        init: function(options) {
-            var video = document.getElementById('video_webrtc');
-            var canvas = document.getElementById('canvas_webrtc');
-            var snapButton = document.getElementById('snapshot_btn');
-            var holder = document.getElementById('snapshotholder_webrtc');
+/**
+ * Draw a centred square crop matching the live preview.
+ *
+ * @param {HTMLCanvasElement} canvas Target preview.
+ * @param {CanvasImageSource} source Photo or video frame.
+ * @param {number} width Source width.
+ * @param {number} height Source height.
+ * @param {boolean} mirrored Whether the preview is mirrored.
+ */
+const drawPhoto = (canvas, source, width, height, mirrored = false) => {
+    const size = Math.min(width, height);
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.save();
+    if (mirrored) {
+        context.translate(canvas.width, 0);
+        context.scale(-1, 1);
+    }
+    context.drawImage(source, (width - size) / 2, (height - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
+    context.restore();
+};
 
-            // Guard: browser must support mediaDevices API.
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                Notification.addNotification({
-                    message: 'WebRTC is not supported in your browser. Please use HTTPS and a modern browser.',
-                    type: 'error'
-                });
-                return;
-            }
+/**
+ * Initialise the capture screen.
+ *
+ * @param {Object} options Plugin configuration.
+ * @param {string} options.sessionid Moodle session key.
+ * @param {string} options.uploadPath Profile picture upload URL.
+ * @param {Object} options.strings Translated status messages.
+ */
+export const init = ({sessionid, uploadPath, strings}) => {
+    const studio = document.querySelector('[data-region="mfavatar-studio"]');
+    if (!studio) {
+        return;
+    }
 
-            // Camera access requires a secure context (HTTPS or localhost).
-            if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
-                Notification.addNotification({
-                    message: 'Camera access requires HTTPS.',
-                    type: 'error'
-                });
-                return;
-            }
+    const region = (name) => studio.querySelector(`[data-region="${name}"]`);
+    const action = (name) => studio.querySelector(`[data-action="${name}"]`);
+    const video = region('camera');
+    const canvas = region('preview');
+    const file = region('file');
+    const status = region('status');
+    const cameraButton = action('camera');
+    const browseButton = action('browse');
+    const saveButton = action('save');
+    const stages = studio.querySelectorAll('[data-stage]');
+    let stream;
+    let cameraRequest = 0;
+    let currentStage;
 
-            // Show the snapshot holder now that we know WebRTC is available.
-            if (holder) {
-                holder.style.display = 'block';
-            }
+    const showStatus = (message = '', isError = false) => {
+        status.textContent = message;
+        status.classList.toggle('text-danger', isError);
+    };
 
-            // Start the webcam stream.
-            navigator.mediaDevices.getUserMedia({
-                video: {
-                    width: {ideal: 480},
-                    height: {ideal: 480}
-                },
-                audio: false
-            }).then(function(mediaStream) {
-                video.srcObject = mediaStream;
-                video.play();
-            }).catch(function(err) {
-                Notification.addNotification({
-                    message: 'Could not access camera: ' + err.message,
-                    type: 'error'
-                });
-            });
-
-            // Snapshot button handler.
-            if (snapButton) {
-                snapButton.addEventListener('click', function(e) {
-                    e.preventDefault();
-
-                    if (!video.srcObject) {
-                        return;
-                    }
-
-                    // Draw current video frame onto the canvas.
-                    var context = canvas.getContext('2d');
-                    canvas.width = 480;
-                    canvas.height = 480;
-                    context.drawImage(video, 0, 0, 480, 480);
-
-                    // Encode the frame as a base64 PNG data URL.
-                    var dataUrl = canvas.toDataURL('image/png');
-
-                    // Post to ajax.php using the same parameter names expected by the server
-                    // (see ajax.php: required_param('file', PARAM_RAW) and confirm_sesskey()).
-                    var formData = new FormData();
-                    formData.append('sesskey', options.sessionid);
-                    formData.append('file', dataUrl);
-
-                    fetch(options.uploadPath, {
-                        method: 'POST',
-                        body: formData
-                    }).then(function(response) {
-                        return response.json();
-                    }).then(function(data) {
-                        // Server response shape: {status: bool, img: string, errors: []}
-                        if (data.status) {
-                            // Bust the cache on all profile picture images so the new
-                            // avatar is visible immediately without a full page reload.
-                            var profilePics = document.querySelectorAll('img.userpicture');
-                            profilePics.forEach(function(img) {
-                                img.src = data.img || (img.src.split('?')[0] + '?t=' + Date.now());
-                            });
-                            Notification.addNotification({
-                                message: 'Profile picture updated successfully.',
-                                type: 'success'
-                            });
-                        } else {
-                            var errorMsg = (data.errors && data.errors.length > 0)
-                                ? data.errors.join(' ')
-                                : 'Failed to upload image.';
-                            Notification.addNotification({
-                                message: errorMsg,
-                                type: 'error'
-                            });
-                        }
-                    }).catch(function(err) {
-                        Notification.addNotification({
-                            message: 'Upload failed: ' + err.message,
-                            type: 'error'
-                        });
-                    });
-                });
-            }
+    const showStage = (stage, focus) => {
+        currentStage = stage;
+        stages.forEach((element) => {
+            element.hidden = element.dataset.stage !== stage;
+        });
+        video.hidden = stage !== 'camera';
+        canvas.hidden = stage === 'choose' || stage === 'camera';
+        region('placeholder').hidden = stage !== 'choose';
+        region('back').hidden = stage === 'saved';
+        if (focus) {
+            action(focus).focus();
         }
     };
-});
+
+    const stopCamera = () => {
+        cameraRequest++;
+        stream?.getTracks().forEach((track) => track.stop());
+        stream = null;
+        video.srcObject = null;
+        cameraButton.disabled = false;
+    };
+
+    const reset = () => {
+        stopCamera();
+        showStatus();
+        showStage('choose', 'camera');
+    };
+
+    cameraButton.disabled = false;
+    browseButton.disabled = false;
+    showStage('choose');
+
+    cameraButton.addEventListener('click', async() => {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            showStatus(strings.cameraunavailable, true);
+            return;
+        }
+
+        const request = ++cameraRequest;
+        cameraButton.disabled = true;
+        showStatus(strings.camerawaiting);
+        try {
+            const media = await navigator.mediaDevices.getUserMedia({
+                video: {facingMode: 'user', width: {ideal: 960}, height: {ideal: 960}},
+                audio: false,
+            });
+
+            if (request !== cameraRequest) {
+                media.getTracks().forEach((track) => track.stop());
+                return;
+            }
+
+            stream = media;
+            const track = media.getVideoTracks()[0];
+            video.classList.toggle('mfavatar-mirrored', track.getSettings().facingMode !== 'environment');
+            video.srcObject = stream;
+            showStage('camera');
+            action('capture').disabled = true;
+            await video.play();
+            if (request === cameraRequest) {
+                showStatus();
+                action('capture').disabled = false;
+                action('capture').focus();
+            }
+            track.addEventListener('ended', () => {
+                if (stream === media) {
+                    reset();
+                    showStatus(strings.cameraunavailable, true);
+                }
+            });
+        } catch {
+            if (request === cameraRequest) {
+                reset();
+                showStatus(strings.cameraunavailable, true);
+            }
+        }
+    });
+
+    action('capture').addEventListener('click', () => {
+        if (!video.videoWidth || !video.videoHeight) {
+            return;
+        }
+
+        drawPhoto(canvas, video, video.videoWidth, video.videoHeight, video.classList.contains('mfavatar-mirrored'));
+        stopCamera();
+        showStage('review', 'save');
+    });
+
+    browseButton.addEventListener('click', () => file.click());
+    file.addEventListener('change', async() => {
+        const photo = file.files[0];
+        file.value = '';
+        if (!photo) {
+            return;
+        }
+
+        stopCamera();
+        if (!PHOTO_TYPES.includes(photo.type) || photo.size > MAX_PHOTO_BYTES) {
+            showStatus(strings.invalidphoto, true);
+            return;
+        }
+
+        cameraButton.disabled = true;
+        browseButton.disabled = true;
+        showStatus(strings.photoloading);
+        const url = URL.createObjectURL(photo);
+        try {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            drawPhoto(canvas, image, image.naturalWidth, image.naturalHeight);
+            showStatus();
+            showStage('review', 'save');
+        } catch {
+            showStatus(strings.invalidphoto, true);
+        } finally {
+            URL.revokeObjectURL(url);
+            cameraButton.disabled = false;
+            browseButton.disabled = false;
+        }
+    });
+
+    saveButton.addEventListener('click', async() => {
+        saveButton.disabled = true;
+        action('reset-review').disabled = true;
+        showStatus(strings.photosaving);
+        try {
+            const body = new FormData();
+            body.append('sesskey', sessionid);
+            body.append('file', canvas.toDataURL('image/png'));
+            const response = await fetch(uploadPath, {method: 'POST', body});
+            const data = await response.json();
+
+            if (!response.ok || !data.status) {
+                showStatus(data.errors?.join(' ') || strings.failed, true);
+                return;
+            }
+
+            document.querySelectorAll('.usermenu img.userpicture, .mfavatar-placeholder img.userpicture').forEach((image) => {
+                image.src = data.img;
+            });
+            showStatus(strings.photosaved);
+            showStage('saved', 'profile');
+        } catch {
+            showStatus(strings.failed, true);
+        } finally {
+            saveButton.disabled = false;
+            action('reset-review').disabled = false;
+            if (currentStage === 'review') {
+                saveButton.focus();
+            }
+        }
+    });
+
+    ['reset-camera', 'reset-review', 'reset-saved'].forEach((name) => action(name).addEventListener('click', reset));
+    window.addEventListener('pagehide', () => {
+        if (currentStage === 'camera') {
+            showStage('choose');
+        }
+        stopCamera();
+    });
+};

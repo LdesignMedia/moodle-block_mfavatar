@@ -1,0 +1,76 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_mfavatar/snapshot
+
+    Profile picture capture and review.
+
+    Example context (json):
+    {
+        "profileurl": "/user/profile.php?id=2",
+        "currentpicture": "<img src=\"/pix/u/f1.png\" alt=\"\">"
+    }
+}}
+<section class="mfavatar-studio" data-region="mfavatar-studio">
+    <p class="text-muted mb-4">{{#str}} photoguide, block_mfavatar {{/str}}</p>
+    <div class="mfavatar-frame mb-3">
+        <div class="mfavatar-placeholder" data-region="placeholder" aria-hidden="true">
+            {{{currentpicture}}}
+        </div>
+        <video data-region="camera" autoplay muted playsinline hidden
+            aria-label="{{#str}} flash:text_feed_field, block_mfavatar {{/str}}"></video>
+        <canvas data-region="preview" width="512" height="512" role="img" hidden
+            aria-label="{{#str}} photopreview, block_mfavatar {{/str}}"></canvas>
+    </div>
+    <p class="mfavatar-status" data-region="status" role="status" aria-atomic="true"></p>
+    <div class="mfavatar-actions" data-stage="choose">
+        <button type="button" class="btn btn-primary" data-action="camera" disabled>
+            {{#str}} startcamera, block_mfavatar {{/str}}
+        </button>
+        <button type="button" class="btn btn-outline-secondary" data-action="browse" disabled>
+            {{#str}} choosephoto, block_mfavatar {{/str}}
+        </button>
+        <input type="file" data-region="file" accept="image/jpeg,image/png,image/webp" hidden>
+    </div>
+    <div class="mfavatar-actions" data-stage="camera" hidden>
+        <button type="button" class="btn btn-primary" data-action="capture">
+            {{#str}} takephoto, block_mfavatar {{/str}}
+        </button>
+        <button type="button" class="btn btn-outline-secondary" data-action="reset-camera">
+            {{#str}} cancelcamera, block_mfavatar {{/str}}
+        </button>
+    </div>
+    <div class="mfavatar-actions" data-stage="review" hidden>
+        <button type="button" class="btn btn-primary" data-action="save">
+            {{#str}} savephoto, block_mfavatar {{/str}}
+        </button>
+        <button type="button" class="btn btn-outline-secondary" data-action="reset-review">
+            {{#str}} photochange, block_mfavatar {{/str}}
+        </button>
+    </div>
+    <div class="mfavatar-actions" data-stage="saved" hidden>
+        <a href="{{profileurl}}" class="btn btn-primary" data-action="profile">
+            {{#str}} returntoprofile, block_mfavatar {{/str}}
+        </a>
+        <button type="button" class="btn btn-outline-secondary" data-action="reset-saved">
+            {{#str}} photochange, block_mfavatar {{/str}}
+        </button>
+    </div>
+    <div class="mt-4" data-region="back">
+        <a href="{{profileurl}}">{{#str}} returntoprofile, block_mfavatar {{/str}}</a>
+    </div>
+</section>
