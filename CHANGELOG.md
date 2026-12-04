@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 5.2.0 (2026120401)
+- Added a square preview and separate capture and save steps for webcam photos.
+- Added photo uploads and live effects for Soft light, Warm, and Black and white.
+- Extended the declared Moodle support range through Moodle 5.3 and tested on Moodle 5.3.1+.
+
 ## 5.1.1 (2026120400)
 - Rebuilt bundled Composer dependencies with patched PSR-7 and Carbon versions.
 
