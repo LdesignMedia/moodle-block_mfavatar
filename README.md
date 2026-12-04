@@ -1,15 +1,16 @@
-## Moodle - Block MFavatar
+## Webcam Snapshot for Moodle
 
 [![CI Status](https://github.com/LdesignMedia/moodle-block_mfavatar/workflows/ci/badge.svg)](https://github.com/LdesignMedia/moodle-block_mfavatar/actions/workflows/ci.yml)
 
-A block plugin that gives users the ability to take a snapshot with a live webcam and set it as their profile picture. Also includes auto-generated avatar support.
+A Moodle block that lets users take a webcam photo or choose one from their device, then preview the automatic square crop before saving it as their profile picture. Administrators can also enable automatic avatars based on users' initials.
 
 ## Author
 <img src="https://ldesignmedia.nl/themes/ldesignmedia/assets/images/logo/logo.svg" alt="ldesignmedia" height="70px">
 
 * Author: Luuk Verhoeven, [ldesignmedia.nl](https://ldesignmedia.nl/)
-* Min. required: Moodle 4.0
+* Moodle 4.0–5.3
 * Supports PHP: 8.1+
+* Version 5.2.0 tested on Moodle 5.3.1+ with PHP 8.3.
 
 ![Moodle400](https://img.shields.io/badge/moodle-4.0-F98012.svg?logo=moodle)
 ![Moodle401](https://img.shields.io/badge/moodle-4.1-F98012.svg?logo=moodle)
@@ -19,20 +20,26 @@ A block plugin that gives users the ability to take a snapshot with a live webca
 ![Moodle405](https://img.shields.io/badge/moodle-4.5-F98012.svg?logo=moodle)
 ![Moodle500](https://img.shields.io/badge/moodle-5.0-F98012.svg?logo=moodle)
 ![Moodle501](https://img.shields.io/badge/moodle-5.1-F98012.svg?logo=moodle)
+![Moodle502](https://img.shields.io/badge/moodle-5.2-F98012.svg?logo=moodle)
+![Moodle503](https://img.shields.io/badge/moodle-5.3-F98012.svg?logo=moodle)
 
 ![PHP81](https://img.shields.io/badge/PHP-8.1-777BB4.svg?logo=php)
 ![PHP82](https://img.shields.io/badge/PHP-8.2-777BB4.svg?logo=php)
 
-## List of features
-- WebRTC, make snapshot with webcam
-- Feature for auto-generating user avatars (powered by `laravolt/avatar`)
+## Changing your profile picture
+
+1. Select **Change profile picture** in the Webcam Snapshot block.
+2. Select **Turn on camera**, allow camera access, and select **Take photo**. You can also select **Choose a photo** and pick a JPG, PNG, or WebP file up to 10 MB.
+3. Check the square preview. Choose **Soft light**, **Warm**, or **Black and white** while the camera is live or after taking or choosing a photo. Select **Original** to remove the effect.
+4. Select **Save profile picture** to apply the crop and effect to your Moodle profile.
+
+Camera access requires HTTPS or localhost. Moodle must allow users to change their own profile pictures.
 
 ## Installation
-1. Copy this plugin to the `blocks/mfavatar` folder on the server
-2. Login as administrator
-3. Go to Site Administrator > Notification
-4. Install the plugin
-5. You will need to fill out the settings
+
+1. Extract the plugin into `blocks/mfavatar` under Moodle's web root, alongside the other blocks. For installations with a `public` directory, use `public/blocks/mfavatar`.
+2. Sign in as an administrator and go to **Site administration → Notifications** to complete the installation or upgrade.
+3. Add the **Mfreak Avatar** block to a dashboard or another page that supports blocks. To generate avatars from users' initials, enable **Initials avatars** in the block settings.
 
 ## Security
 
