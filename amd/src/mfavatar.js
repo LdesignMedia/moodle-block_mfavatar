@@ -14,13 +14,14 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
-/**
  * Capture, crop and save an avatar.
  *
  * @module     block_mfavatar/mfavatar
  * @copyright  2026 Ldesign Media
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import {getFilter, encodePhoto} from 'block_mfavatar/photoeffects';
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -67,6 +68,7 @@ export const init = ({sessionid, uploadPath, strings}) => {
     const canvas = region('preview');
     const file = region('file');
     const status = region('status');
+    const effects = region('effects');
     const cameraButton = action('camera');
     const browseButton = action('browse');
     const saveButton = action('save');
@@ -74,6 +76,7 @@ export const init = ({sessionid, uploadPath, strings}) => {
     let stream;
     let cameraRequest = 0;
     let currentStage;
+    let effect = 'original';
 
     const showStatus = (message = '', isError = false) => {
         status.textContent = message;
@@ -87,6 +90,7 @@ export const init = ({sessionid, uploadPath, strings}) => {
         });
         video.hidden = stage !== 'camera';
         canvas.hidden = stage === 'choose' || stage === 'camera';
+        effects.hidden = stage !== 'camera' && stage !== 'review';
         region('placeholder').hidden = stage !== 'choose';
         region('back').hidden = stage === 'saved';
         if (focus) {
@@ -111,6 +115,13 @@ export const init = ({sessionid, uploadPath, strings}) => {
     cameraButton.disabled = false;
     browseButton.disabled = false;
     showStage('choose');
+
+    effects.addEventListener('change', (event) => {
+        effect = event.target.value;
+        const filter = getFilter(effect);
+        video.style.filter = filter;
+        canvas.style.filter = filter;
+    });
 
     cameraButton.addEventListener('click', async() => {
         if (!navigator.mediaDevices?.getUserMedia) {
@@ -205,11 +216,12 @@ export const init = ({sessionid, uploadPath, strings}) => {
     saveButton.addEventListener('click', async() => {
         saveButton.disabled = true;
         action('reset-review').disabled = true;
+        effects.disabled = true;
         showStatus(strings.photosaving);
         try {
             const body = new FormData();
             body.append('sesskey', sessionid);
-            body.append('file', canvas.toDataURL('image/png'));
+            body.append('file', encodePhoto(canvas, effect));
             const response = await fetch(uploadPath, {method: 'POST', body});
             const data = await response.json();
 
@@ -228,6 +240,7 @@ export const init = ({sessionid, uploadPath, strings}) => {
         } finally {
             saveButton.disabled = false;
             action('reset-review').disabled = false;
+            effects.disabled = false;
             if (currentStage === 'review') {
                 saveButton.focus();
             }

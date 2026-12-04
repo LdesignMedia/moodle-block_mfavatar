@@ -37,6 +37,27 @@
             aria-label="{{#str}} photopreview, block_mfavatar {{/str}}"></canvas>
     </div>
     <p class="mfavatar-status" data-region="status" role="status" aria-atomic="true"></p>
+    <fieldset class="mfavatar-effects mb-3" data-region="effects" hidden>
+        <legend>{{#str}} photoeffects, block_mfavatar {{/str}}</legend>
+        <div class="mfavatar-effect-options">
+            <label>
+                <input type="radio" name="mfavatar-effect" value="original" checked>
+                <span>{{#str}} effectoriginal, block_mfavatar {{/str}}</span>
+            </label>
+            <label>
+                <input type="radio" name="mfavatar-effect" value="softlight">
+                <span>{{#str}} effectsoftlight, block_mfavatar {{/str}}</span>
+            </label>
+            <label>
+                <input type="radio" name="mfavatar-effect" value="warm">
+                <span>{{#str}} effectwarm, block_mfavatar {{/str}}</span>
+            </label>
+            <label>
+                <input type="radio" name="mfavatar-effect" value="mono">
+                <span>{{#str}} effectmono, block_mfavatar {{/str}}</span>
+            </label>
+        </div>
+    </fieldset>
     <div class="mfavatar-actions" data-stage="choose">
         <button type="button" class="btn btn-primary" data-action="camera" disabled>
             {{#str}} startcamera, block_mfavatar {{/str}}
