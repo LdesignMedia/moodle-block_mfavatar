@@ -23,6 +23,7 @@
  * @copyright 2015 MFreak.nl
  * @author    Luuk Verhoeven
  **/
+
 defined('MOODLE_INTERNAL') || die;
 
 $string['cameraunavailable'] = 'De camera kon niet worden gestart. Controleer de browsermachtigingen of kies een foto.';
