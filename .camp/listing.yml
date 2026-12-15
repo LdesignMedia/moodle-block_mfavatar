@@ -1,0 +1,15 @@
+name: Mfreak Avatar
+summary: Take a webcam photo or choose an image from your device and preview the crop before updating your Moodle profile picture.
+description: |
+  Add the block to a Moodle page so users can update their profile pictures
+  without leaving the page. Users can take a webcam snapshot or select an
+  existing image, then review the square crop before saving.
+
+  Administrators can also enable automatic avatars based on users' initials.
+labels:
+  - fully-free
+category: User profiles
+links:
+  docs: https://github.com/LdesignMedia/moodle-block_mfavatar#readme
+  issues: https://github.com/LdesignMedia/moodle-block_mfavatar/issues
+  changelog: https://github.com/LdesignMedia/moodle-block_mfavatar/blob/master/CHANGELOG.md
