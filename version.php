@@ -25,9 +25,9 @@
  **/
 
 defined('MOODLE_INTERNAL') || die;
-$plugin->release = '5.2.0';
+$plugin->release = '5.2.1';
 $plugin->maturity = MATURITY_STABLE;
-$plugin->version = 2026120401;
+$plugin->version = 2026121600;
 $plugin->requires = 2022041900;
 $plugin->component = 'block_mfavatar';
 $plugin->supported = [400, 503];

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 5.2.1 (2026121600)
+- Generate initials with PHP GD and Moodle text functions. The plugin no longer bundles Carbon or other Composer packages.
+- Load full name fields when the scheduled task generates initials.
+- When upgrading manually, replace the plugin directory to remove the previous vendor folder.
+
 ## 5.2.0 (2026120401)
 - Added a square preview and separate capture and save steps for webcam photos.
 - Added photo uploads and live effects for Soft light, Warm, and Black and white.

@@ -37,6 +37,8 @@ Camera access requires HTTPS or localhost. Moodle must allow users to change the
 
 ## Installation
 
+For manual upgrades, replace the old plugin directory so obsolete dependencies are removed.
+
 1. Extract the plugin into `blocks/mfavatar` under Moodle's web root, alongside the other blocks. For installations with a `public` directory, use `public/blocks/mfavatar`.
 2. Sign in as an administrator and go to **Site administration → Notifications** to complete the installation or upgrade.
 3. Add the **Mfreak Avatar** block to a dashboard or another page that supports blocks. To generate avatars from users' initials, enable **Initials avatars** in the block settings.

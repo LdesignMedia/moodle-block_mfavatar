@@ -26,10 +26,8 @@
 
 namespace block_mfavatar;
 
-defined('MOODLE_INTERNAL') || die;
-
 use context_user;
-use Laravolt\Avatar\Avatar;
+use core_text;
 use stdClass;
 
 /**
@@ -40,73 +38,12 @@ use stdClass;
  * @copyright 2018 MFreak.nl | LdesignMedia.nl
  */
 class avatargenerator {
-    /**
-     * @var array
-     */
-    protected $config = [
-        // Supported: "gd" / "imagick".
-        'driver' => 'gd',
-
-        // Initial generator class.
-        'generator' => \Laravolt\Avatar\Generator\DefaultGenerator::class,
-
-        // Whether all characters supplied must be replaced with their closest ASCII counterparts.
-        'ascii' => true,
-
-        // Image shape: circle or square.
-        'shape' => 'circle',
-        'width' => 100,
-        'height' => 100,
-
-        // Number of characters used as initials. If name consists of single word, the first N character will be used.
-        'chars' => 2,
-
-        // Font size.
-        'fontSize' => 48,
-
-        // Convert initial letter to uppercase.
-        'uppercase' => true,
-
-        // Fonts used to render text.
-        // If contains more than one fonts, randomly selected based on name supplied.
-        'fonts' => [__DIR__ . '/../fonts/OpenSans-Bold.ttf'],
-
-        // List of foreground colors to be used, randomly selected based on name supplied.
-        'foregrounds' => [
-            '#FFFFFF',
-        ],
-
-        // List of background colors to be used, randomly selected based on name supplied.
-        'backgrounds' => [
-            '#f44336',
-            '#E91E63',
-            '#9C27B0',
-            '#673AB7',
-            '#3F51B5',
-            '#2196F3',
-            '#03A9F4',
-            '#00BCD4',
-            '#009688',
-            '#4CAF50',
-            '#8BC34A',
-            '#CDDC39',
-            '#FFC107',
-            '#FF9800',
-            '#FF5722',
-        ],
-
-        'border' => [
-            'size' => 0,
-
-            // Sample: foreground,background,#aabbcc.
-            'color' => 'foreground',
-        ],
+    /** @var int[] Original background palette, indexed by the sum of the name bytes. */
+    private const BACKGROUNDS = [
+        0xf44336, 0xe91e63, 0x9c27b0, 0x673ab7, 0x3f51b5,
+        0x2196f3, 0x03a9f4, 0x00bcd4, 0x009688, 0x4caf50,
+        0x8bc34a, 0xcddc39, 0xffc107, 0xff9800, 0xff5722,
     ];
-
-    /**
-     * @var Avatar
-     */
-    protected $avatar;
 
     /**
      * Allow overriding user picture.
@@ -121,9 +58,7 @@ class avatargenerator {
      */
     public function __construct() {
         global $CFG;
-        require_once(__DIR__ . '/../vendor/autoload.php');
         require_once("$CFG->libdir/gdlib.php");
-        $this->avatar = new Avatar($this->config);
 
         $override = get_config('block_mfavatar', 'avatar_initials_forced');
         $this->overrideavatar = !empty($override);
@@ -138,11 +73,7 @@ class avatargenerator {
      * @throws \dml_exception
      */
     public function set_avatar_single_user($user, $parts = 'fullname'): void {
-        switch ($parts) {
-            default:
-                // Fullname.
-                $this->save($user, $this->get_avatar(fullname($user)));
-        }
+        $this->save($user);
     }
 
     /**
@@ -163,34 +94,72 @@ class avatargenerator {
             $params['picture'] = 0;
         }
 
-        $rs = $DB->get_recordset('user', $params, '', 'id,picture,email');
-        foreach ($rs as $user) {
-            $this->set_avatar_single_user($user, $parts);
+        $fields = 'id,picture,email,' . implode(',', \core_user\fields::get_name_fields());
+        $rs = $DB->get_recordset('user', $params, '', $fields);
+        try {
+            foreach ($rs as $user) {
+                $this->set_avatar_single_user($user, $parts);
+            }
+        } finally {
+            $rs->close();
         }
-
-        $rs->close();
     }
 
     /**
-     * Get new avatar object.
+     * Use the first two words, or two letters for a single name.
      *
-     * @param string $string
-     *
-     * @return Avatar
+     * @param string $name Formatted Moodle name
+     * @return string Initials suitable for the bundled font
      */
-    protected function get_avatar(string $string): Avatar {
-        return $this->avatar->create($string);
+    protected function initials(string $name): string {
+        $words = preg_split('/\s+/', trim(core_text::specialtoascii($name)), 3, PREG_SPLIT_NO_EMPTY);
+        if (isset($words[1])) {
+            return strtoupper($words[0][0] . $words[1][0]);
+        }
+        return strtoupper(substr($words[0] ?? '?', 0, 2));
     }
 
     /**
-     * Save user image.
+     * Render a circular PNG using the GD extension already used by Moodle.
      *
-     * @param stdClass $user
-     * @param Avatar   $avatar
-     *
-     * @throws \dml_exception
+     * @param string $name Formatted Moodle name
+     * @param string $path Temporary output file
+     * @return bool Whether the PNG was written
      */
-    protected function save(stdClass $user, Avatar $avatar): void {
+    private function render_avatar(string $name, string $path): bool {
+        $image = imagecreatetruecolor(100, 100);
+        imagesavealpha($image, true);
+        imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+        $index = array_sum(unpack('C*', $name)) % count(self::BACKGROUNDS);
+        imagefilledellipse($image, 50, 50, 99, 99, self::BACKGROUNDS[$index]);
+
+        $text = $this->initials($name);
+        $font = __DIR__ . '/../fonts/OpenSans-Bold.ttf';
+        $white = imagecolorallocate($image, 255, 255, 255);
+        if (function_exists('imagettftext')) {
+            // Fit wide pairs such as WW within the circle.
+            $size = 36;
+            $bounds = imagettfbbox($size, 0, $font, $text);
+            if ($bounds[2] - $bounds[0] > 84) {
+                $size = floor($size * 84 / ($bounds[2] - $bounds[0]));
+                $bounds = imagettfbbox($size, 0, $font, $text);
+            }
+            $x = (int)round(50 - ($bounds[0] + $bounds[2]) / 2);
+            $y = (int)round(50 - ($bounds[1] + $bounds[7]) / 2);
+            imagettftext($image, $size, 0, $x, $y, $white, $font, $text);
+        } else {
+            $x = (int)round(50 - imagefontwidth(5) * strlen($text) / 2);
+            imagestring($image, 5, $x, 50 - intdiv(imagefontheight(5), 2), $text, $white);
+        }
+        return imagepng($image, $path);
+    }
+
+    /**
+     * Save the generated image as a Moodle profile picture.
+     *
+     * @param stdClass $user User record
+     */
+    protected function save(stdClass $user): void {
         global $DB;
 
         // Skip if Gravatar is enabled and user has a Gravatar.
@@ -203,19 +172,21 @@ class avatargenerator {
         }
 
         $context = context_user::instance($user->id, MUST_EXIST);
-        $tempfile = tempnam(sys_get_temp_dir(), 'mfavatar') . '.png';
-
-        // Save to temp.
-        $avatar->save($tempfile, 100);
-
-        // Set new picture.
-        $newpicture = (int)process_new_icon($context, 'user', 'icon', 0, $tempfile, true);
-        if ($newpicture != $user->picture) {
-            $DB->set_field('user', 'picture', $newpicture, ['id' => $user->id]);
+        $tempfile = tempnam(make_temp_directory('block_mfavatar'), 'avatar');
+        if (!$tempfile) {
+            return;
         }
-
-        // Remove temp.
-        @unlink($tempfile);
+        try {
+            if (!$this->render_avatar(fullname($user), $tempfile)) {
+                return;
+            }
+            $newpicture = process_new_icon($context, 'user', 'icon', 0, $tempfile, true);
+            if ($newpicture && $newpicture != $user->picture) {
+                $DB->set_field('user', 'picture', $newpicture, ['id' => $user->id]);
+            }
+        } finally {
+            unlink($tempfile);
+        }
     }
 
     /**
