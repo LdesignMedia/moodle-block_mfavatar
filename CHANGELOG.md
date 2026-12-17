@@ -2,6 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
+## 5.2.2 (2026121800)
+- Generate initials for the account being edited when an administrator updates another user.
+
 ## 5.2.1 (2026121600)
 - Generate initials with PHP GD and Moodle text functions. The plugin no longer bundles Carbon or other Composer packages.
 - Load full name fields when the scheduled task generates initials.
