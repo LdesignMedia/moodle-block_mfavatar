@@ -47,11 +47,15 @@ class observer {
      */
     public static function user_updated(\core\event\user_updated $event): void {
 
-        if (empty(get_config('block_mfavatar', 'avatar_initials')) || empty($event->userid)) {
+        if (empty(get_config('block_mfavatar', 'avatar_initials')) || empty($event->relateduserid)) {
             return;
         }
 
-        $user = \core_user::get_user($event->userid);
+        $user = \core_user::get_user($event->relateduserid);
+
+        if (!$user || $user->deleted) {
+            return;
+        }
 
         // Do not override profile images.
         if (!empty($user->picture) && empty(get_config('block_mfavatar', 'avatar_initials_forced'))) {

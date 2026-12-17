@@ -87,4 +87,26 @@ final class avatargenerator_test extends \advanced_testcase {
         $newpicture = $DB->get_field('user', 'picture', ['id' => $user->id]);
         $this->assertSame($hash, get_file_storage()->get_file_by_id($newpicture)->get_contenthash());
     }
+
+    /**
+     * An admin updating another account must never replace their own picture.
+     */
+    public function test_observer_updates_only_the_edited_user(): void {
+        global $DB, $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $target = $this->getDataGenerator()->create_user();
+        $adminpicture = $DB->get_field('user', 'picture', ['id' => $USER->id]);
+        $event = \core\event\user_updated::create_from_userid($target->id);
+        set_config('avatar_initials', 1, 'block_mfavatar');
+        set_config('avatar_initials_forced', 1, 'block_mfavatar');
+        observer::user_updated($event);
+        $picture = $DB->get_field('user', 'picture', ['id' => $target->id]);
+        $this->assertGreaterThan(0, $picture);
+        $this->assertEquals($adminpicture, $DB->get_field('user', 'picture', ['id' => $USER->id]));
+
+        set_config('avatar_initials_forced', 0, 'block_mfavatar');
+        observer::user_updated($event);
+        $this->assertEquals($picture, $DB->get_field('user', 'picture', ['id' => $target->id]));
+    }
 }
